@@ -15,6 +15,54 @@ Chromebook.
 | Timezone | `Asia/Beirut` |
 | Kernel | `6.12.115-cv-slitaz`, built from github.com/gregkh/linux `v6.12.115` with SliTaz's own config plus `config/kernel-required.config` |
 
+## Files in `E:\OS\custom-os`
+
+| File | What |
+|---|---|
+| `agu-x86_64.iso`, `.sha256` | the image (61.3 MiB), hybrid GPT/MBR, x86_64 UEFI (also BIOS) |
+| `agu-x86_64.pkgs` | the 214 SliTaz packages on it (`name version`) |
+| `kernel/config.diffconfig`, `kernel/config.diff` | SliTaz's config → agu's config, short and full form |
+| `kernel/config-6.12.115-slitaz`, `config-6.12.115-cv-slitaz` | both full configs; `required-options.check` is the build's check |
+| `kernel/modules-extra-6.12.115-cv-slitaz.tar.xz` | modules built but not put on the ISO |
+| `evidence/` | QEMU boot logs and screenshots (see "Evidence") |
+| `reports/` | size report, module selection, metier build logs |
+| `agu-build/` | the build repository (github.com/douts123/agu-os, private) |
+
+## Size
+
+| Part | Cost on the ISO |
+|---|---|
+| kernel modules (1329 modules, same families as stock core) | 20.5 MiB (lzma) |
+| kernel bzImage | 5.3 MiB |
+| locales (glibc locale archive and sources, needed by `trame locale`) | 2.3 MiB |
+| icons and themes (SliTaz-Dark look) | 1.1 MiB |
+| Wi-Fi + SST firmware | 0.8 MiB |
+| GRUB x86_64-efi modules (installer) + EFI loader | 0.6 + 1.1 MiB |
+| everything else: X, GTK3, LXTaz desktop, Sakura, PCManFM, tools | ~29 MiB |
+| **ISO** | **61.3 MiB** (stock core ISO: 73.6 MiB) |
+
+The live system unpacks to 149 MiB in RAM.
+If you need the TV/webcam/virtualisation modules, `kernel/modules-extra` holds them (8.3 MiB).
+
+## Evidence (CI run 43592720450, ISO from run 43591717655)
+
+`evidence/live-selftest.log` comes from the ISO booted under OVMF (UEFI) with KVM.
+Its 26 checks all pass:
+- kernel `6.12.115-cv-slitaz`;
+- only its modules present;
+- all required options `=y` in `/proc/config.gz`;
+- the MMC/SDHCI/I2C/pinctrl drivers listed in `modules.builtin`, none loaded as modules;
+- an SD card on QEMU's sdhci-pci seen as `mmcblk0`;
+- `agu-install` refusing that SD card as an eMMC;
+- Xorg, Openbox and LXPanel running as `agu`;
+- acpid, Sakura and PCManFM running;
+- the test install.
+
+`evidence/installed-selftest.log` comes from the virtual disk booted alone, with no ISO attached.
+It shows `root=PARTUUID=…` with no initrd, root on ext4, and the same desktop checks.
+
+Screenshots: `*-desktop.png` and `*-apps.png`.
+
 ## Flash the ISO with Rufus
 
 1. Check the download: in PowerShell, `Get-FileHash agu-x86_64.iso -Algorithm SHA256`
