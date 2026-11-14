@@ -67,8 +67,6 @@ jobs:
           sudo apt-get install -y -qq cpio xz-utils xorriso python3 kmod curl
       - name: Local package linux-agu (kernel + modules from our tree)
         run: bash scripts/pkg-kernel.sh
-      - name: Local package librewolf (latest official tarball)
-        run: bash scripts/pkg-librewolf.sh
       - name: Local package firmware-intel-sst
         run: bash scripts/pkg-sst-firmware.sh
       - name: SliTaz chroot from the ISO rootfs (tazpkg installs metier)

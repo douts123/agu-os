@@ -1,5 +1,5 @@
 # agu flavor: SliTaz core-x86_64 desktop, trimmed to a terminal, a file
-# manager and LibreWolf, plus what makes them usable on the CELES
+# manager (a web browser is installed later by the user), plus what makes them usable on the CELES
 # Chromebook. metier adds the DEPENDS closure; packages.exclude blocks the
 # stock apps those dependencies would drag in.
 
@@ -18,12 +18,10 @@ tzdata
 kbd-base
 terminus-font-base
 cacerts
-gcc83-lib-base
 
 # --- local packages built by this repo
 linux-agu  # keep
 firmware-intel-sst  # keep
-librewolf  # keep
 
 # --- SliTaz look: LXTaz session = Openbox + LXPanel (slitaz profile),
 # SliTaz-Dark theme and icons, lxtaz-dm login manager, dock, dash, quick settings

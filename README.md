@@ -3,7 +3,7 @@
 A live and installable ISO based on SliTaz cooking x86_64 with the stock
 SliTaz look (LXTaz session: Openbox, the LXPanel top bar, the SliTaz-Dark
 theme and icons, the slitaz-dark wallpaper and the lxtaz-dm login manager).
-The applications are Sakura (xterm as fallback), PCManFM and LibreWolf.
+The applications are Sakura (xterm as fallback) and PCManFM. There is no web browser: LibreWolf was dropped on request, to be installed later (see below).
 Everything else on the image is there to make those usable on this
 Chromebook.
 
@@ -64,7 +64,7 @@ On the live USB:
 
 - [ ] **Internal keyboard** types in the terminal. `dmesg | grep i8042` shows no `irq -51` / `error -22`.
 - [ ] **Touchpad** moves the pointer and tap-clicks. `dmesg | grep -i elan` shows the device.
-- [ ] **Wi-Fi**: click the network icon on the panel (or quick settings → Wi-Fi), enter `1313` when asked, choose the network and connect. Then open a site in LibreWolf.
+- [ ] **Wi-Fi**: click the network icon on the panel (or quick settings → Wi-Fi), enter `1313` when asked, choose the network and connect. Then check with `ping -c3 mirror.slitaz.org` in the terminal.
       If it fails: `dmesg | grep iwlwifi` (the firmware for the 7260/7265/3160/3165 families is included).
 - [ ] **Sound**: `speaker-test -c2 -t wav -l1` plays from the speakers. F8/F9/F10 (mute/down/up) change the volume.
       If it is silent: `cat /proc/asound/cards` should list `chtrt5650`; `logread | grep agu-hwsetup` shows the UCM setup.
@@ -75,6 +75,20 @@ On the live USB:
       The machine must boot agu from the eMMC alone, with an SD card inserted and without one.
       `cat /proc/cmdline` shows `root=PARTUUID=...`.
 
+## Installing LibreWolf later
+
+The GTK3/X11 libraries it needs are already on the system. Once Wi-Fi works:
+
+```sh
+cd /tmp
+wget https://dl.librewolf.net/librewolf/<version>/librewolf-<version>-linux-x86_64-package.tar.xz
+doas tar -C /opt -xJf librewolf-*-linux-x86_64-package.tar.xz
+doas ln -sf /opt/librewolf/librewolf /usr/bin/librewolf
+```
+
+Take the current `<version>` from codeberg.org/librewolf/bsys6/releases. `BROWSER` in
+`/etc/slitaz/applications.conf` is already `librewolf`.
+
 ## Rebuilding
 
 The build runs on GitHub Actions (`.github/workflows/build.yml`); every step is a script in `scripts/`:
@@ -82,7 +96,7 @@ The build runs on GitHub Actions (`.github/workflows/build.yml`); every step is 
 | Job | Scripts | What it does |
 |---|---|---|
 | kernel | `fetch-iso.sh`, `build-kernel.sh`, `check-kconfig.sh` | Extracts SliTaz's config from the ISO kernel (`scripts/extract-ikconfig`), applies `config/kernel-required.config`, runs `olddefconfig`, fails if any option did not stick (in `.config` and again in the built bzImage), then builds bzImage and all modules. Cached by input hash. |
-| iso | `pkg-kernel.sh`, `pkg-librewolf.sh`, `pkg-sst-firmware.sh`, `chroot-setup.sh`, `build-iso.sh` | Packs the kernel, LibreWolf and the SST firmware as local `.tazpkg`s. Unpacks the ISO's rootfs as a SliTaz chroot, installs `metier` with `tazpkg`, and builds `flavor/agu` with metier inside the chroot. |
+| iso | `pkg-kernel.sh`, `pkg-sst-firmware.sh`, `chroot-setup.sh`, `build-iso.sh` | Packs the kernel and the SST firmware as local `.tazpkg`s. Unpacks the ISO's rootfs as a SliTaz chroot, installs `metier` with `tazpkg`, and builds `flavor/agu` with metier inside the chroot. |
 | test | `qemu-test.sh` | Boots the ISO under OVMF (UEFI), runs a test install to a virtual disk, then boots that disk alone. |
 
 Start it with `gh workflow run build-agu --repo douts123/agu-os`, or by pushing to `main`.

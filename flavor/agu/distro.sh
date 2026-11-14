@@ -38,7 +38,7 @@ sed -i 's/^autologin-user=.*/autologin-user=agu/' "$R/etc/lxtaz/dm.conf"
 cat > "$R/etc/slitaz/applications.conf" <<'EOF'
 # agu default applications (wrappers: browser, editor, terminal, file-manager).
 FILE_MANAGER="pcmanfm"
-BROWSER="librewolf"
+BROWSER="librewolf"   # not on the ISO: installed later by the user
 EDITOR="nano"
 TERMINAL="sakura"
 which $TERMINAL >/dev/null 2>&1 || TERMINAL=xterm
@@ -106,7 +106,6 @@ rm -rf "$R/usr/lib/grub/i386-pc" "$R/usr/share/doc" "$R/usr/share/man" \
 for d in "$R/usr/share/locale"/*; do
 	case "${d##*/}" in en|en_*|locale.alias) ;; *) rm -rf "$d" ;; esac
 done
-# LibreWolf UI languages are in its own omni.ja; nothing to prune there.
 
 # Only the new kernel's modules.
 [ "$(ls "$R/lib/modules")" = "6.12.115-cv-slitaz" ] || {

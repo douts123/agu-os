@@ -21,7 +21,6 @@ part() { # name, paths relative to rootfs
 	c=$(cd "$R" && tar -cf - "${have[@]}" | xz --format=lzma -9 -T1 -c | wc -c)
 	printf '  %-34s %s unpacked  %s lzma\n' "$name" "$(mib "$un")" "$(mib "$c")"
 }
-part "LibreWolf (/opt/librewolf)" opt/librewolf
 part "kernel modules (/lib/modules)" lib/modules
 part "firmware (/lib/firmware)" lib/firmware
 part "locales (/usr/lib/locale, i18n)" usr/lib/locale usr/share/i18n

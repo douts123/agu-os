@@ -19,7 +19,7 @@ linux-lts-wireless-extra
 linux-firmware
 linux-cloud
 # Stock applications the LXTaz/LXDE meta packages depend on: not wanted
-# (PCManFM is the file manager, Sakura the terminal, LibreWolf the browser).
+# (PCManFM is the file manager, Sakura the terminal).
 lxtaz-files
 lxtaz-mon
 lxtaz-shot
