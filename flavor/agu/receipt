@@ -1,7 +1,7 @@
 # SliTaz flavor receipt (metier).
 
 FLAVOR="agu"
-SHORT_DESC="agu: SliTaz cooking x86_64 LXTaz desktop for the Samsung Chromebook 3 (CELES) with Sakura and PCManFM"
+SHORT_DESC="agu: SliTaz cooking x86_64 LXTaz desktop for the Samsung Chromebook 3 (CELES) with Sakura, PCManFM, LibreWolf, L3afpad and GPicView"
 VERSION="1.0"
 MAINTAINER="agu"
 # lzma like stock: tazinst unpacks rootfs.gz with zcat or 'lzma d', not xz.

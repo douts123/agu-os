@@ -38,8 +38,8 @@ sed -i 's/^autologin-user=.*/autologin-user=agu/' "$R/etc/lxtaz/dm.conf"
 cat > "$R/etc/slitaz/applications.conf" <<'EOF'
 # agu default applications (wrappers: browser, editor, terminal, file-manager).
 FILE_MANAGER="pcmanfm"
-BROWSER="librewolf"   # not on the ISO: installed later by the user
-EDITOR="nano"
+BROWSER="librewolf"
+EDITOR="l3afpad"
 TERMINAL="sakura"
 which $TERMINAL >/dev/null 2>&1 || TERMINAL=xterm
 WINDOW_MANAGER="lxtaz-session"

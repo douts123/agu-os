@@ -78,7 +78,7 @@ log "Results"
 {
 	for n in live installed; do
 		echo "== $n"
-		grep -E '^(@@BEGIN|uname -a|cmdline|root  )' "$EV/$n-selftest.log" || echo "(no self-test output)"
+		grep -E '^(@@BEGIN|uname -a|cmdline|root  |librewolf --version)' "$EV/$n-selftest.log" || echo "(no self-test output)"
 		grep '^@@CHECK' "$EV/$n-selftest.log" || true
 		grep -q '^@@DONE' "$EV/$n-selftest.log" && echo "@@DONE seen" || echo "@@DONE MISSING"
 	done

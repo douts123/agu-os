@@ -77,6 +77,8 @@ jobs:
           sudo apt-get install -y -qq cpio xz-utils xorriso python3 kmod curl
       - name: Local package linux-agu (kernel + modules from our tree)
         run: bash scripts/pkg-kernel.sh
+      - name: Local package librewolf (latest official tarball)
+        run: bash scripts/pkg-librewolf.sh
       - name: Local package firmware-intel-sst
         run: bash scripts/pkg-sst-firmware.sh
       - name: SliTaz chroot from the ISO rootfs (tazpkg installs metier)
@@ -96,6 +98,14 @@ jobs:
             out/agu-x86_64.pkgs
             out/reports
             out/logs
+          retention-days: 14
+          compression-level: 0
+      - name: Kernel-only update package (for an existing agu install)
+        run: bash scripts/kernel-update.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel-update
+          path: out/kernel-update
           retention-days: 14
           compression-level: 0
       - uses: actions/upload-artifact@v4

@@ -1,7 +1,7 @@
 #!/bin/bash
 # build-iso.sh - inside the SliTaz chroot (chroot-setup.sh): metier builds
 # the agu flavor from SliTaz cooking packages + the local packages in
-# $OUT/pkgs (linux-agu, firmware-intel-sst). Output:
+# $OUT/pkgs (linux-agu, librewolf, firmware-intel-sst). Output:
 # $OUT/agu-x86_64.iso (+ .sha256, .pkgs).
 . "$(dirname "$0")/common.sh"
 CH=$WORK/chroot
