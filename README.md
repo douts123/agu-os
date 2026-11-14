@@ -54,7 +54,7 @@ So `/opt/librewolf/compat` holds a GCC 14 `libstdc++.so.6` and `libgcc_s.so.1`:
 ## Evidence (CI run 43611034039)
 
 `evidence/live-selftest.log` comes from the ISO booted under OVMF (UEFI) with KVM.
-Its 26 checks all pass:
+Its 32 checks all pass:
 - kernel `6.12.115-cv-slitaz`;
 - only its modules present;
 - all required options `=y` in `/proc/config.gz`;
