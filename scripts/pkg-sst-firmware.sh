@@ -9,7 +9,7 @@ P=$WORK/pkg/firmware-intel-sst
 base=https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain
 rm -rf "$P"; mkdir -p "$P/fs/lib/firmware/intel" "$P/fs/usr/share/licenses" "$OUT/pkgs" "$OUT/reports"
 curl -fL --retry 3 -o "$P/fs/lib/firmware/intel/fw_sst_22a8.bin" "$base/intel/fw_sst_22a8.bin"
-curl -fL --retry 3 -o "$P/fs/usr/share/licenses/LICENCE.fw_sst_0f28" "$base/LICENCE.fw_sst_0f28"
+curl -fL --retry 3 -o "$P/fs/usr/share/licenses/LICENCE.fw_sst_0f28" "$base/LICENSES/LICENCE.fw_sst_0f28"
 size=$(stat -c %s "$P/fs/lib/firmware/intel/fw_sst_22a8.bin")
 [ "$size" -gt 100000 ] || die "fw_sst_22a8.bin looks wrong ($size bytes)"
 sha=$(sha256sum "$P/fs/lib/firmware/intel/fw_sst_22a8.bin" | cut -d' ' -f1)

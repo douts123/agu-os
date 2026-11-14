@@ -34,6 +34,24 @@ echo "sha256 ok: $got"
 tar -C "$P/fs/opt" -xJf "$tb"
 [ -x "$P/fs/opt/librewolf/librewolf" ] || die "tarball layout changed: $(ls "$P/fs/opt")"
 ver=${tag%%-*}
+{
+	echo "LibreWolf $tag: $(du -sh "$P/fs/opt/librewolf" | cut -f1) unpacked; largest files:"
+	find "$P/fs/opt/librewolf" -type f -printf '%s %P\n' | sort -rn | head -n 12 | \
+		awk '{ printf "  %8.1f MiB  %s\n", $1 / 1048576, $2 }'
+	for f in $(find "$P/fs/opt/librewolf" -type f \( -name '*.so' -o -name librewolf -o -name librewolf-bin \)); do
+		file -b "$f" | grep -q 'with debug_info' && echo "  has debug_info: ${f##*/}"
+	done
+} | tee "$OUT/reports/librewolf-files.txt"
+# Distro packaging practice: drop debug symbols if the tarball carries any
+# (code is unchanged; the size report shows before/after).
+if grep -q 'has debug_info' "$OUT/reports/librewolf-files.txt"; then
+	find "$P/fs/opt/librewolf" -type f -name '*.so' -exec strip --strip-debug {} +
+	for b in librewolf librewolf-bin; do
+		[ -f "$P/fs/opt/librewolf/$b" ] && file -b "$P/fs/opt/librewolf/$b" | grep -q ELF && \
+			strip --strip-debug "$P/fs/opt/librewolf/$b"
+	done
+	echo "after strip --strip-debug: $(du -sh "$P/fs/opt/librewolf" | cut -f1)" | tee -a "$OUT/reports/librewolf-files.txt"
+fi
 mkdir -p "$P/fs/usr/bin" "$P/fs/usr/share/applications"
 ln -s /opt/librewolf/librewolf "$P/fs/usr/bin/librewolf"
 for s in 16 32 48 64 128; do

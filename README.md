@@ -1,0 +1,103 @@
+# agu — SliTaz cooking x86_64 for the Samsung Chromebook 3 (CELES)
+
+A live and installable ISO based on SliTaz cooking x86_64 with the stock
+SliTaz look (LXTaz session: Openbox, the LXPanel top bar, the SliTaz-Dark
+theme and icons, the slitaz-dark wallpaper and the lxtaz-dm login manager).
+The applications are Sakura (xterm as fallback), PCManFM and LibreWolf.
+Everything else on the image is there to make those usable on this
+Chromebook.
+
+| | |
+|---|---|
+| Hostname | `agu` |
+| User | `agu`, password `1313`, logged in automatically. The password is only asked for root actions (`doas`, `lxtaz-su`; `agu` is in group `wheel`). `root` password is `1313` too. |
+| Keyboard | `us` (console and X) |
+| Timezone | `Asia/Beirut` |
+| Kernel | `6.12.115-cv-slitaz`, built from github.com/gregkh/linux `v6.12.115` with SliTaz's own config plus `config/kernel-required.config` |
+
+## Flash the ISO with Rufus
+
+1. Check the download: in PowerShell, `Get-FileHash agu-x86_64.iso -Algorithm SHA256`
+   must print the value in `agu-x86_64.iso.sha256`.
+2. In Rufus, select the USB key and `agu-x86_64.iso`, then click **START**.
+3. When Rufus asks "ISOHybrid image detected", choose **Write in DD Image mode**.
+   (ISO mode would rewrite the boot setup. The image is a hybrid GPT/MBR disk with its own EFI partition.)
+4. The key is erased.
+
+## Boot it on the Chromebook
+
+The Chromebook runs MrChromebox UEFI with Secure Boot off.
+Plug the key in, power on, press **Esc** for the boot menu and pick the USB key.
+GRUB starts "agu (SliTaz cooking x86_64 ...)" after 8 seconds and the
+desktop comes up logged in as `agu`. The "Language and keyboard" entry
+offers other layouts.
+
+## Install on the eMMC
+
+**The internal eMMC is erased completely.**
+
+- Menu → System → **Install agu on the eMMC**, or in a terminal:
+  `doas agu-install` (password `1313`).
+- It finds the eMMC (the non-removable MMC-type `mmcblk` disk, never the
+  SD card), asks you to type `yes`, writes a GPT (256 MiB EFI partition
+  plus an ext4 root), then runs SliTaz's installer `tazinst`
+  (hostname agu, user agu/1313, GRUB2 x86_64-efi).
+- When it prints "agu is installed", power off, remove the USB key and power on.
+- `agu-install --detect` only shows which disk it would use.
+- `tazinst-gtk` (SliTaz's own GUI installer) is also included, for manual partitioning.
+
+How the installed system finds its root without an initramfs:
+- GRUB finds `/boot` by filesystem UUID (`search --fs-uuid`).
+- The kernel gets `root=PARTUUID=<partition uuid> rootwait`.
+- No `/dev/mmcblkX` name appears anywhere, so it doesn't matter which
+  number the eMMC and the SD card get on a given boot.
+- `root=UUID=` (filesystem UUID) only works with an initramfs; the kernel
+  resolves only `PARTUUID`. tazinst already writes `PARTUUID`, so it is
+  not patched (apart from naming the entry "agu").
+- The kernel file is `/boot/vmlinuz-6.12.115-cv-slitaz`, the name tazinst
+  derives from `/lib/modules`.
+
+## Checklist on the real Chromebook
+
+QEMU cannot test this hardware, so check these on the Chromebook itself.
+On the live USB:
+
+- [ ] **Internal keyboard** types in the terminal. `dmesg | grep i8042` shows no `irq -51` / `error -22`.
+- [ ] **Touchpad** moves the pointer and tap-clicks. `dmesg | grep -i elan` shows the device.
+- [ ] **Wi-Fi**: click the network icon on the panel (or quick settings → Wi-Fi), enter `1313` when asked, choose the network and connect. Then open a site in LibreWolf.
+      If it fails: `dmesg | grep iwlwifi` (the firmware for the 7260/7265/3160/3165 families is included).
+- [ ] **Sound**: `speaker-test -c2 -t wav -l1` plays from the speakers. F8/F9/F10 (mute/down/up) change the volume.
+      If it is silent: `cat /proc/asound/cards` should list `chtrt5650`; `logread | grep agu-hwsetup` shows the UCM setup.
+- [ ] **Brightness**: F6/F7.
+- [ ] **Battery** indicator on the panel; unplug the charger and watch it change.
+- [ ] **Lid**: close it, and the machine suspends; open it, and it resumes.
+- [ ] **Install**: run `agu-install`, then power off and remove the USB key.
+      The machine must boot agu from the eMMC alone, with an SD card inserted and without one.
+      `cat /proc/cmdline` shows `root=PARTUUID=...`.
+
+## Rebuilding
+
+The build runs on GitHub Actions (`.github/workflows/build.yml`); every step is a script in `scripts/`:
+
+| Job | Scripts | What it does |
+|---|---|---|
+| kernel | `fetch-iso.sh`, `build-kernel.sh`, `check-kconfig.sh` | Extracts SliTaz's config from the ISO kernel (`scripts/extract-ikconfig`), applies `config/kernel-required.config`, runs `olddefconfig`, fails if any option did not stick (in `.config` and again in the built bzImage), then builds bzImage and all modules. Cached by input hash. |
+| iso | `pkg-kernel.sh`, `pkg-librewolf.sh`, `pkg-sst-firmware.sh`, `chroot-setup.sh`, `build-iso.sh` | Packs the kernel, LibreWolf and the SST firmware as local `.tazpkg`s. Unpacks the ISO's rootfs as a SliTaz chroot, installs `metier` with `tazpkg`, and builds `flavor/agu` with metier inside the chroot. |
+| test | `qemu-test.sh` | Boots the ISO under OVMF (UEFI), runs a test install to a virtual disk, then boots that disk alone. |
+
+Start it with `gh workflow run build-agu --repo douts123/agu-os`, or by pushing to `main`.
+Download the results with `gh run download <run-id> --repo douts123/agu-os`.
+
+**tazlito vs metier.** SliTaz cooking x86_64 no longer builds ISOs with tazlito:
+- tazlito 546 makes isolinux ISOs, and x86_64 cooking has no syslinux package.
+- The official `slitaz-core-x86_64-cooking.iso` says "Generated by metier 1.5" in its `grub.cfg`.
+- metier is SliTaz's own successor to tazlito ("KISS successor of tazlito"), packaged in cooking.
+- It uses the same flavor idea (`receipt`, `packages.list`, `addfiles/`, `distro.sh`), and it produces the hybrid GRUB BIOS+UEFI image.
+
+So the agu flavor is a metier flavor. Everything SliTaz-side still runs inside a SliTaz chroot, using SliTaz's own packages and mirror.
+
+**Sound firmware.** No SliTaz package ships the Braswell SST firmware
+`intel/fw_sst_22a8.bin`, so `pkg-sst-firmware.sh` takes it from upstream linux-firmware.
+
+**Kernel modules.** Every module comes from the new tree. The ISO carries the same module families as the stock core ISO (base, fs, gpu, hw, input, net, sound, storage, wireless).
+The rest (TV/webcam media, the "extra" modules, virtualisation) is in `modules-extra-6.12.115-cv-slitaz.tar.xz`. To install them: `tar -C / -xJf modules-extra-*.tar.xz && depmod -a`.
