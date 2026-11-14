@@ -39,8 +39,9 @@ ver=${tag%%-*}
 	find "$P/fs/opt/librewolf" -type f -printf '%s %P\n' | sort -rn | head -n 12 | \
 		awk '{ printf "  %8.1f MiB  %s\n", $1 / 1048576, $2 }'
 	for f in $(find "$P/fs/opt/librewolf" -type f \( -name '*.so' -o -name librewolf -o -name librewolf-bin \)); do
-		file -b "$f" | grep -q 'with debug_info' && echo "  has debug_info: ${f##*/}"
+		if file -b "$f" | grep -q 'with debug_info'; then echo "  has debug_info: ${f##*/}"; fi
 	done
+	true
 } | tee "$OUT/reports/librewolf-files.txt"
 # Distro packaging practice: drop debug symbols if the tarball carries any
 # (code is unchanged; the size report shows before/after).
