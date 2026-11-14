@@ -54,7 +54,32 @@ if grep -q 'has debug_info' "$OUT/reports/librewolf-files.txt"; then
 	echo "after strip --strip-debug: $(du -sh "$P/fs/opt/librewolf" | cut -f1)" | tee -a "$OUT/reports/librewolf-files.txt"
 fi
 mkdir -p "$P/fs/usr/bin" "$P/fs/usr/share/applications"
-ln -s /opt/librewolf/librewolf "$P/fs/usr/bin/librewolf"
+
+# LibreWolf needs libstdc++ GLIBCXX_3.4.29 (GCC 11+); SliTaz cooking's newest
+# is GCC 8.3 (3.4.25). A private GCC 14 libstdc++/libgcc_s from conda-forge
+# (built against glibc 2.17, SliTaz has 2.20), pinned by sha256, loaded for
+# LibreWolf only through its launcher. The system libstdc++ is untouched.
+C=$P/fs/opt/librewolf/compat
+mkdir -p "$C" "$D/conda"
+for spec in "libstdcxx-14.4.0-h934c35e_7 c8dce64507240af2f6132518400448080697a99c317989aff3e1ae8fc01cbdf1"             "libgcc-14.4.0-hecc6394_7 b8ae5d04510e014db4e4e04ada048479f89e507fac96e9b7572fc3520e943db6"; do
+	set -- $spec
+	f=$D/conda/$1.conda
+	curl -fsSL --retry 3 -o "$f" "https://conda.anaconda.org/conda-forge/linux-64/$1.conda"
+	[ "$(sha256sum "$f" | cut -d' ' -f1)" = "$2" ] || die "$1.conda sha256 mismatch"
+	mkdir -p "$D/conda/$1"
+	unzip -p "$f" 'pkg-*.tar.zst' | zstd -dc | tar -C "$D/conda/$1" -x lib
+done
+cp "$D/conda/libstdcxx-14.4.0-h934c35e_7/lib/libstdc++.so.6.0.33" "$C/libstdc++.so.6"
+cp "$D/conda/libgcc-14.4.0-hecc6394_7/lib/libgcc_s.so.1" "$C/libgcc_s.so.1"
+strip --strip-unneeded "$C/libstdc++.so.6" "$C/libgcc_s.so.1"
+echo "compat runtime: $(du -sh "$C" | cut -f1) (libstdc++ 6.0.33 from GCC 14.4, conda-forge)" | tee -a "$OUT/reports/librewolf-files.txt"
+cat > "$P/fs/usr/bin/librewolf" <<'EOS'
+#!/bin/sh
+# LibreWolf launcher (agu): its newer C++ runtime first, for LibreWolf only.
+export LD_LIBRARY_PATH="/opt/librewolf/compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /opt/librewolf/librewolf "$@"
+EOS
+chmod 755 "$P/fs/usr/bin/librewolf"
 for s in 16 32 48 64 128; do
 	i=$P/fs/opt/librewolf/browser/chrome/icons/default/default$s.png
 	[ -f "$i" ] || continue

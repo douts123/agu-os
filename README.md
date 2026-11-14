@@ -3,7 +3,7 @@
 A live and installable ISO based on SliTaz cooking x86_64 with the stock
 SliTaz look (LXTaz session: Openbox, the LXPanel top bar, the SliTaz-Dark
 theme and icons, the slitaz-dark wallpaper and the lxtaz-dm login manager).
-The applications are Sakura (xterm as fallback) and PCManFM. There is no web browser: LibreWolf was dropped on request, to be installed later (see below).
+The applications are Sakura (xterm as fallback), PCManFM, LibreWolf (latest official x86_64 tarball, in `/opt/librewolf`), and SliTaz's own text editor (L3afpad) and image viewer (GPicView).
 Everything else on the image is there to make those usable on this
 Chromebook.
 
@@ -111,7 +111,7 @@ QEMU cannot test this hardware, so check these on the Chromebook itself.
 On the live USB:
 
 - [ ] **Internal keyboard** types in the terminal. `dmesg | grep i8042` shows no `irq -51` / `error -22`.
-- [ ] **Touchpad** moves the pointer and tap-clicks. `dmesg | grep -i elan` shows the device.
+- [ ] **Touchpad** (Atmel maXTouch, `ATML0000:00`) moves the pointer, tap-clicks and clicks. `dmesg | grep -i -E 'atmel|mxt'` shows the device, and `cat /proc/bus/input/devices` lists it.
 - [ ] **Wi-Fi**: click the network icon on the panel (or quick settings → Wi-Fi), enter `1313` when asked, choose the network and connect. Then check with `ping -c3 mirror.slitaz.org` in the terminal.
       If it fails: `dmesg | grep iwlwifi` (the firmware for the 7260/7265/3160/3165 families is included).
 - [ ] **Sound**: `speaker-test -c2 -t wav -l1` plays from the speakers. F8/F9/F10 (mute/down/up) change the volume.
@@ -123,19 +123,23 @@ On the live USB:
       The machine must boot agu from the eMMC alone, with an SD card inserted and without one.
       `cat /proc/cmdline` shows `root=PARTUUID=...`.
 
-## Installing LibreWolf later
+## Kernel-only update (existing agu install)
 
-The GTK3/X11 libraries it needs are already on the system. Once Wi-Fi works:
+`kernel-update/` holds `linux-agu-6.12.115-x86_64.tazpkg` (the kernel and its modules, nothing else), `agu-kernel-update`, `SHA256SUMS` and a short README.
+Copy the folder to the installed agu (for example on a USB stick) and run:
 
 ```sh
-cd /tmp
-wget https://dl.librewolf.net/librewolf/<version>/librewolf-<version>-linux-x86_64-package.tar.xz
-doas tar -C /opt -xJf librewolf-*-linux-x86_64-package.tar.xz
-doas ln -sf /opt/librewolf/librewolf /usr/bin/librewolf
+doas sh ./agu-kernel-update
+reboot
 ```
 
-Take the current `<version>` from codeberg.org/librewolf/bsys6/releases. `BROWSER` in
-`/etc/slitaz/applications.conf` is already `librewolf`.
+The script:
+- checks the hashes;
+- refuses to run on the live system;
+- keeps the current kernel as `/boot/vmlinuz-6.12.115-cv-slitaz.prev`;
+- installs the package with `tazpkg install --forced` and runs `depmod`.
+
+The release name stays `6.12.115-cv-slitaz`, so the GRUB entry tazinst wrote stays valid.
 
 ## Rebuilding
 

@@ -74,7 +74,7 @@ jobs:
       - name: Host tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cpio xz-utils xorriso python3 kmod curl
+          sudo apt-get install -y -qq cpio xz-utils xorriso python3 kmod curl unzip zstd binutils file
       - name: Local package linux-agu (kernel + modules from our tree)
         run: bash scripts/pkg-kernel.sh
       - name: Local package librewolf (latest official tarball)
