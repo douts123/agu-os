@@ -27,7 +27,7 @@ run_vm() { # name timeout-seconds extra-qemu-args...
 	local name=$1 tmo=$2; shift 2
 	local log=$EV/$name-selftest.log mon=$T/$name.mon
 	: > "$log"
-	qemu-system-x86_64 -machine q35 "${ACC[@]}" -m 3072 -smp 2 \
+	qemu-system-x86_64 -machine q35 "${ACC[@]}" -m 3072 -smp "${QEMU_SMP:-2}" \
 		-drive if=pflash,format=raw,unit=0,readonly=on,file="$CODE" \
 		-drive if=pflash,format=raw,unit=1,file="$T/vars.fd" \
 		-vga std -display none -monitor unix:"$mon",server,nowait \
