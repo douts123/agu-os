@@ -19,8 +19,9 @@ Chromebook.
 
 | File | What |
 |---|---|
-| `agu-x86_64.iso`, `.sha256` | the image (61.3 MiB), hybrid GPT/MBR, x86_64 UEFI (also BIOS) |
-| `agu-x86_64.pkgs` | the 214 SliTaz packages on it (`name version`) |
+| `agu-x86_64.iso`, `.sha256` | the image (162.4 MiB), hybrid GPT/MBR, x86_64 UEFI (also BIOS) |
+| `agu-x86_64.pkgs` | the SliTaz packages on it (`name version`) |
+| `kernel-update/` | kernel-only update for an installed agu (see below) |
 | `kernel/config.diffconfig`, `kernel/config.diff` | SliTaz's config → agu's config, short and full form |
 | `kernel/config-6.12.115-slitaz`, `config-6.12.115-cv-slitaz` | both full configs; `required-options.check` is the build's check |
 | `kernel/modules-extra-6.12.115-cv-slitaz.tar.xz` | modules built but not put on the ISO |
@@ -32,19 +33,25 @@ Chromebook.
 
 | Part | Cost on the ISO |
 |---|---|
+| LibreWolf 160.0-1 (`/opt/librewolf`, plus a 2.6 MiB private C++ runtime) | ~101 MiB |
 | kernel modules (1329 modules, same families as stock core) | 20.5 MiB (lzma) |
 | kernel bzImage | 5.3 MiB |
 | locales (glibc locale archive and sources, needed by `trame locale`) | 2.3 MiB |
 | icons and themes (SliTaz-Dark look) | 1.1 MiB |
 | Wi-Fi + SST firmware | 0.8 MiB |
 | GRUB x86_64-efi modules (installer) + EFI loader | 0.6 + 1.1 MiB |
-| everything else: X, GTK3, LXTaz desktop, Sakura, PCManFM, tools | ~29 MiB |
-| **ISO** | **61.3 MiB** (stock core ISO: 73.6 MiB) |
+| everything else: X, GTK3, LXTaz desktop, Sakura, PCManFM, L3afpad, GPicView, tools | ~30 MiB |
+| **ISO** | **162.4 MiB** (61.3 MiB without LibreWolf; stock core ISO: 73.6 MiB) |
 
-The live system unpacks to 149 MiB in RAM.
-If you need the TV/webcam/virtualisation modules, `kernel/modules-extra` holds them (8.3 MiB).
+The live system unpacks to 636 MiB in RAM, fine on 4 GB.
 
-## Evidence (CI run 43592720450, ISO from run 43591717655)
+**LibreWolf's C++ runtime.** LibreWolf needs libstdc++ `GLIBCXX_3.4.29` (GCC 11+); SliTaz cooking's newest is GCC 8.3.
+So `/opt/librewolf/compat` holds a GCC 14 `libstdc++.so.6` and `libgcc_s.so.1`:
+- source: conda-forge, built against glibc 2.17 (SliTaz has 2.20), pinned by sha256;
+- loaded for LibreWolf only, by the `/usr/bin/librewolf` launcher;
+- the system libstdc++ is untouched.
+
+## Evidence (CI run 43611034039)
 
 `evidence/live-selftest.log` comes from the ISO booted under OVMF (UEFI) with KVM.
 Its 26 checks all pass:
@@ -52,16 +59,17 @@ Its 26 checks all pass:
 - only its modules present;
 - all required options `=y` in `/proc/config.gz`;
 - the MMC/SDHCI/I2C/pinctrl drivers listed in `modules.builtin`, none loaded as modules;
-- an SD card on QEMU's sdhci-pci seen as `mmcblk0`;
+- maXTouch and chromeos_laptop built in, an SD card on QEMU's sdhci-pci seen as `mmcblk0`;
 - `agu-install` refusing that SD card as an eMMC;
 - Xorg, Openbox and LXPanel running as `agu`;
-- acpid, Sakura and PCManFM running;
+- acpid, Sakura and PCManFM running, L3afpad and GPicView installed;
+- `librewolf --version` = LibreWolf 160.0-1, no unresolved libraries, and its window open;
 - the test install.
 
 `evidence/installed-selftest.log` comes from the virtual disk booted alone, with no ISO attached.
 It shows `root=PARTUUID=…` with no initrd, root on ext4, and the same desktop checks.
 
-Screenshots: `*-desktop.png` and `*-apps.png`.
+Screenshots: `*-desktop.png`, `*-apps.png` and `*-librewolf.png`.
 
 ## Flash the ISO with Rufus
 
