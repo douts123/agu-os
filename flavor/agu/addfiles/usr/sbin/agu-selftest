@@ -1,0 +1,152 @@
+#!/bin/sh
+# agu-selftest: CI self test, run in the background from local.sh.
+# It does NOTHING unless the machine is QEMU and offers a virtio-serial
+# port named org.agu.test (the CI scripts attach one). Results go to that
+# port; extra ports select actions:
+#   org.agu.install   install on /dev/sda with agu-install, report
+#   org.agu.poweroff  power off at the end
+grep -qi qemu /sys/class/dmi/id/sys_vendor 2>/dev/null || exit 0
+modprobe virtio_pci 2>/dev/null
+modprobe virtio_console 2>/dev/null
+
+port() {
+	for n in /sys/class/virtio-ports/*/name; do
+		[ -r "$n" ] || continue
+		[ "$(cat "$n")" = "$1" ] || continue
+		d=${n%/name}
+		echo "/dev/${d##*/}"
+		return 0
+	done
+	return 1
+}
+i=0
+until T=$(port org.agu.test); do
+	i=$((i + 1)); [ $i -gt 60 ] && exit 0; sleep 1
+done
+i=0
+while [ ! -c "$T" ] && [ $i -lt 10 ]; do i=$((i + 1)); sleep 1; done
+exec > "$T" 2>&1
+
+sec() { echo; echo "--- $*"; }
+check() { # check <name> <command...>
+	n=$1; shift
+	if "$@" >/dev/null 2>&1; then echo "@@CHECK $n=ok"; else echo "@@CHECK $n=FAIL"; fi
+}
+KREL=$(uname -r)
+mode=installed
+grep -q 'root=/dev/null' /proc/cmdline && mode=live
+
+echo "@@BEGIN agu-selftest mode=$mode"
+echo "date      : $(date)"
+echo "uname -a  : $(uname -a)"
+echo "cmdline   : $(cat /proc/cmdline)"
+echo "root      : $(awk '$2 == "/" {print $1, $3, $4}' /proc/mounts | tail -n 1)"
+echo "hostname  : $(hostname)"
+echo "TZ        : $(cat /etc/TZ)   keymap: $(cat /etc/keymap.conf)   $(grep LANG /etc/locale.conf)"
+echo "release   : $(cat /etc/slitaz-release) flavor: $(head -n1 /etc/slitaz/flavor 2>/dev/null)"
+echo "users     : $(grep -E '^(root|agu):' /etc/passwd | cut -d: -f1,3,4,7 | tr '\n' ' ')"
+echo "agu groups: $(id agu)"
+check kernel-release [ "$KREL" = 6.12.115-cv-slitaz ]
+check only-new-modules [ "$(ls /lib/modules)" = "$KREL" ]
+check hostname-agu [ "$(hostname)" = agu ]
+check tz-beirut grep -qx Asia/Beirut /etc/TZ
+check keymap-us grep -qx us /etc/keymap.conf
+if [ $mode = installed ]; then
+	check root-by-partuuid grep -q 'root=PARTUUID=' /proc/cmdline
+	check no-initramfs sh -c '! grep -q initrd= /proc/cmdline'
+fi
+
+sec "required kernel options (/proc/config.gz)"
+zcat /proc/config.gz | grep -E '^CONFIG_(PINCTRL_CHERRYVIEW|MMC_BLOCK|MMC_SDHCI|MMC_SDHCI_PCI|MMC_SDHCI_ACPI|MMC_CQHCI|I2C_DESIGNWARE_PLATFORM|I2C_DESIGNWARE_PCI|MOUSE_ELAN_I2C|EXT4_FS|LOCALVERSION)='
+for o in PINCTRL_CHERRYVIEW MMC_BLOCK MMC_SDHCI MMC_SDHCI_PCI MMC_SDHCI_ACPI MMC_CQHCI I2C_DESIGNWARE_PLATFORM I2C_DESIGNWARE_PCI MOUSE_ELAN_I2C EXT4_FS; do
+	check "CONFIG_$o=y" sh -c "zcat /proc/config.gz | grep -qx CONFIG_$o=y"
+done
+sec "built-in drivers (modules.builtin)"
+grep -E '/(mmc_block|mmc_core|sdhci|sdhci-pci|sdhci-acpi|cqhci|pinctrl-cherryview|i2c-designware-(core|platform|pci)|elan_i2c|ext4)\.ko' /lib/modules/$KREL/modules.builtin
+sec "loaded mmc/sdhci modules (expected: none, they are built in)"
+grep -E '^(mmc|sdhci|cqhci)' /proc/modules || echo "(none)"
+sec "block devices"
+for b in /sys/block/*; do
+	n=${b##*/}
+	case $n in loop*|ram*) continue ;; esac
+	t=; [ -r $b/device/type ] && t="type=$(cat $b/device/type)"
+	echo "$n $(( $(cat $b/size) / 2048 ))MiB removable=$(cat $b/removable) $t"
+done
+echo "sdhci-pci bound to: $(ls /sys/bus/pci/drivers/sdhci-pci 2>/dev/null | grep : | tr '\n' ' ')"
+check sd-card-via-builtin-sdhci-pci sh -c 'ls /sys/block | grep -q mmcblk'
+echo "agu-install --detect: $(agu-install --detect 2>&1)"
+check detect-skips-sd-card sh -c '! agu-install --detect'
+sec "partitions / UUIDs"
+blkid 2>/dev/null
+sec "kernel log (errors/warnings, input)"
+dmesg | grep -iE 'error|fail|i8042|elan|serio|mmc|sdhci' | grep -v 'ACPI Error' | tail -n 40
+
+sec "waiting for the X session (lxtaz-dm autologin -> lxtaz-session)"
+i=0
+while [ $i -lt 600 ]; do
+	pidof Xorg >/dev/null && pidof openbox >/dev/null && pidof lxpanel >/dev/null && break
+	i=$((i + 5)); sleep 5
+done
+echo "after ${i}s:"
+ps | grep -E 'Xorg|lxtaz|lxsession|openbox|lxpanel|pcmanfm|notification|acpid|dbus' | grep -v grep
+check xorg-running pidof Xorg
+check openbox-running pidof openbox
+check lxpanel-running pidof lxpanel
+check session-user-agu sh -c 'ps | grep -v grep | grep openbox | grep -q agu'
+check acpid-running pidof acpid
+sec "Xorg.0.log (drivers, errors)"
+grep -E '\(II\) (LoadModule|.*driver)|\(EE\)|Using config|modeset|fbdev|FBDEV|resolution|Output' /var/log/Xorg.0.log | head -n 40
+sleep 20
+echo "@@SHOT desktop"
+sleep 8
+
+sec "LibreWolf"
+ls -la /usr/bin/librewolf /opt/librewolf/librewolf
+v=$(su agu -c 'HOME=/home/agu /usr/bin/librewolf --version' 2>&1)
+echo "librewolf --version: $v"
+check librewolf-version test -n "$(echo "$v" | grep -i librewolf)"
+missing=$(for f in /opt/librewolf/librewolf /opt/librewolf/librewolf-bin /opt/librewolf/*.so; do
+	[ -f "$f" ] && ldd "$f" 2>/dev/null | grep 'not found' | sed "s|^|${f##*/}: |"; done | sort -u)
+echo "ldd not found: ${missing:-(none)}"
+check librewolf-libs-resolved [ -z "$missing" ]
+xa=/home/agu/.Xauthority
+if [ ! -s $xa ]; then
+	xp=$(pidof Xorg | awk '{print $1}')
+	auth=$(tr '\0' '\n' < /proc/$xp/cmdline | awk 'f { print; exit } $0 == "-auth" { f = 1 }')
+	[ -n "$auth" ] && cp "$auth" /tmp/agu.xauth && chown agu /tmp/agu.xauth && xa=/tmp/agu.xauth
+fi
+su agu -c "HOME=/home/agu DISPLAY=:0 XAUTHORITY=$xa /usr/bin/librewolf about:about > /tmp/librewolf.log 2>&1 &"
+i=0
+while [ $i -lt 240 ]; do pidof librewolf >/dev/null && break; i=$((i + 5)); sleep 5; done
+sleep 60
+check librewolf-window-running pidof librewolf
+echo "@@SHOT librewolf"
+sleep 8
+tail -n 20 /tmp/librewolf.log
+
+sec "sound / network / power"
+cat /proc/asound/cards
+ip link 2>/dev/null | grep -E '^[0-9]'
+ls /sys/class/power_supply 2>/dev/null
+cat /etc/asound.conf 2>/dev/null
+
+if I=$(port org.agu.install); then
+	sec "test install on /dev/sda"
+	echo "@@INSTALL begin"
+	agu-install --yes --disk /dev/sda 2>&1
+	rc=$?
+	echo "agu-install rc=$rc"
+	echo "----- /var/log/tazinst.log"
+	cat /var/log/tazinst.log
+	echo "----- installed /boot/grub/grub.cfg"
+	mkdir -p /tmp/t && mount /dev/sda2 /tmp/t && cat /tmp/t/boot/grub/grub.cfg && ls -la /tmp/t/boot && umount /tmp/t
+	echo "----- ESP"
+	mkdir -p /tmp/e && mount /dev/sda1 /tmp/e && find /tmp/e -type f | xargs ls -la && umount /tmp/e
+	efibootmgr -v 2>&1
+	blkid /dev/sda1 /dev/sda2
+	check install-ok [ $rc = 0 ]
+	echo "@@INSTALL rc=$rc"
+fi
+echo "@@DONE"
+sync
+if port org.agu.poweroff >/dev/null; then sleep 5; poweroff; fi

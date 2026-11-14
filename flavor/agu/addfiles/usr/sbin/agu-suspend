@@ -1,0 +1,27 @@
+#!/bin/sh
+# agu-suspend [lid "<acpid event>"]: suspend to RAM. Called by acpid on lid
+# events: only acts when the lid is really closed (acpid reports both the
+# netlink and the input-layer event, and lid open on resume).
+lock=/run/agu-suspend.lock
+if [ "$1" = lid ]; then
+	state=
+	for f in /proc/acpi/button/lid/*/state; do
+		[ -r "$f" ] && state=$(awk '{print $2}' "$f")
+	done
+	case "$state" in
+		closed) ;;
+		open) exit 0 ;;
+		*) case "$2" in *close*) ;; *) exit 0 ;; esac ;;
+	esac
+fi
+# one suspend at a time, and not again right after a resume
+if [ -f "$lock" ] && [ $(( $(date +%s) - $(date -r "$lock" +%s) )) -lt 5 ]; then
+	exit 0
+fi
+touch "$lock"
+logger "agu-suspend: suspending ($*)"
+sync
+grep -q deep /sys/power/mem_sleep 2>/dev/null && echo deep > /sys/power/mem_sleep
+echo mem > /sys/power/state
+touch "$lock"
+logger "agu-suspend: resumed"

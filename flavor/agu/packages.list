@@ -1,0 +1,95 @@
+# agu flavor: SliTaz core-x86_64 desktop, trimmed to a terminal, a file
+# manager and LibreWolf, plus what makes them usable on the CELES
+# Chromebook. metier adds the DEPENDS closure; packages.exclude blocks the
+# stock apps those dependencies would drag in.
+
+# --- base system
+busybox  # keep
+slitaz-base-files
+slitaz-boot-scripts
+slitaz-tools
+tazpkg
+kmod
+eudev
+dbus
+glibc-locale
+locale-en
+tzdata
+kbd-base
+terminus-font-base
+cacerts
+gcc83-lib-base
+
+# --- local packages built by this repo
+linux-agu  # keep
+firmware-intel-sst  # keep
+librewolf  # keep
+
+# --- SliTaz look: LXTaz session = Openbox + LXPanel (slitaz profile),
+# SliTaz-Dark theme and icons, lxtaz-dm login manager, dock, dash, quick settings
+lxtaz
+lxtaz-dm
+lxtaz-ctrl
+lxtaz-dash
+lxtaz-dock
+lxtaz-logout
+lxtaz-su
+lxtaz-icons
+lxtaz-wallpapers
+lxsession046
+openbox
+lxpanel
+slitaz-configs
+slitaz-icons-dark
+slitaz-polar-cursors
+ttf-dejavu
+mate-notification-daemon
+reprise
+
+# --- the applications
+sakura
+xterm
+pcmanfm
+gvfs-udisks2
+xdg-utils
+nano
+
+# --- Xorg, Intel graphics through KMS (i915 + modesetting), fbdev fallback
+xorg-server
+xorg-xf86-video-modesetting
+xorg-xf86-video-fbdev
+xorg-xf86-input-evdev
+xorg-xf86-input-synaptics
+xorg-setxkbmap
+xorg-xkbcomp
+xorg-xkeyboard-config
+xorg-xauth
+
+# --- Wi-Fi: wpa_supplicant + trame-gui (lxpanel netstatus / quick settings)
+wpa_supplicant
+wireless_tools
+iw
+wireless-regdb
+trame-gui
+firmware-iwlwifi-7260
+firmware-iwlwifi-7265
+firmware-iwlwifi-3160
+
+# --- sound: ALSA + UCM profile for chtrt5650 (alsaucm is in -extra)
+alsa-utils
+alsa-utils-extra
+alsa-ucm-conf
+
+# --- power: lid close -> suspend
+acpid
+
+# --- installer (tazinst + GTK frontend, GRUB2 UEFI)
+tazinst
+tazinst-gtk
+grub2
+grub2-efi-x64
+efibootmgr
+dosfstools
+e2fsprogs
+util-linux-sfdisk
+util-linux-blkid

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=PCmanFM Desktop Manager
+# agu: no lxtaz-files, so PCManFM draws the LXTaz wallpaper and icons too.
+Exec=pcmanfm --desktop
+NotShowIn=XFCE;Razor;KDE;LXQt;MATE;

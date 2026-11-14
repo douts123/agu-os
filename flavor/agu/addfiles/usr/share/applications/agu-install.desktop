@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install agu on the eMMC
+Comment=Erase the internal eMMC and install agu (asks for the password)
+Exec=sakura -e "doas /usr/sbin/agu-install"
+Icon=system-software-install
+Terminal=false
+Categories=System;

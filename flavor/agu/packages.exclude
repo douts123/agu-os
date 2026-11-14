@@ -1,0 +1,42 @@
+# Never pulled in as a dependency (metier packages.exclude).
+# Stock kernels and their module packages: linux-agu replaces them all.
+linux
+linux-lts
+linux-lts-crypto
+linux-lts-debug
+linux-lts-extra
+linux-lts-fs
+linux-lts-gpu
+linux-lts-hw
+linux-lts-input
+linux-lts-media
+linux-lts-net
+linux-lts-sound
+linux-lts-storage
+linux-lts-virt
+linux-lts-wireless
+linux-lts-wireless-extra
+linux-firmware
+linux-cloud
+# Stock applications the LXTaz/LXDE meta packages depend on: not wanted
+# (PCManFM is the file manager, Sakura the terminal, LibreWolf the browser).
+lxtaz-files
+lxtaz-mon
+lxtaz-shot
+lxtaz-welcome
+lxtask
+lxappearance
+lxrandr
+lxinput
+obconf
+gpicview
+l3afpad
+tazterm
+toile
+soie
+soie-gtk
+xsoie
+slim
+tazlito
+cdrkit
+dropbear

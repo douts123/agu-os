@@ -1,0 +1,57 @@
+#!/bin/sh
+# agu-hwsetup: Samsung Chromebook 3 (CELES) sound at boot.
+# The chtrt5650 card (SST + RT5650) starts with its outputs routed nowhere:
+# apply its ALSA UCM profile (HiFi, speaker), make it the default card,
+# and give it a "Master" volume control if it has none (tazvolume, the
+# volume keys and lxtaz-ctrl all drive "Master").
+log() { logger -t agu-hwsetup "$*"; }
+
+card=
+i=0
+while [ $i -lt 30 ]; do
+	card=$(awk '$2 ~ /^\[/ && tolower($0) ~ /cht|byt|rt56|sst/ { print $1; exit }' /proc/asound/cards 2>/dev/null)
+	[ -n "$card" ] && break
+	i=$((i + 1)); sleep 1
+done
+[ -n "$card" ] || { log "no SST sound card found"; exit 0; }
+id=$(cat /proc/asound/card$card/id)
+log "sound card $card ($id)"
+
+for c in "hw:$card" "$id"; do
+	if alsaucm -c "$c" set _verb HiFi >/dev/null 2>&1; then
+		alsaucm -c "$c" set _enadev Speaker >/dev/null 2>&1 || \
+			alsaucm -c "$c" set _enadev Speakers >/dev/null 2>&1
+		log "UCM HiFi applied via $c"
+		break
+	fi
+done
+
+if amixer -c "$card" sget Master >/dev/null 2>&1; then
+	cat > /etc/asound.conf <<EOF
+# written by agu-hwsetup: default sound card $id
+defaults.pcm.card $card
+defaults.ctl.card $card
+EOF
+else
+	# no hardware Master: a software one in front of dmix
+	cat > /etc/asound.conf <<EOF
+# written by agu-hwsetup: default sound card $id, software Master volume
+defaults.pcm.card $card
+defaults.ctl.card $card
+pcm.!default {
+	type plug
+	slave.pcm "agusoftvol"
+}
+pcm.agusoftvol {
+	type softvol
+	slave.pcm "dmix:$card"
+	control { name "Master"; card $card }
+}
+EOF
+	# create the control now (it appears when the device is first opened)
+	aplay -q -D default -d 1 -f S16_LE -r 48000 -c 2 /dev/zero >/dev/null 2>&1
+	amixer -c "$card" sset Master 70% >/dev/null 2>&1
+fi
+amixer -c "$card" sset Master unmute >/dev/null 2>&1
+alsactl store >/dev/null 2>&1
+log "default card $card, asound.conf written"

@@ -1,0 +1,127 @@
+#!/bin/sh
+# agu-install: install agu on the internal eMMC with tazinst.
+#
+#   agu-install            find the eMMC, ask, erase it, install
+#   agu-install --detect   only print the disk it would use
+#   agu-install --disk /dev/sdX [--yes]   another disk, no question
+#
+# Layout (GPT): 1 = EFI system partition 256 MiB FAT32, 2 = ext4 root.
+# tazinst then writes GRUB2 (x86_64-efi) with root=PARTUUID=<uuid> and the
+# kernel /boot/vmlinuz-6.12.115-cv-slitaz: no /dev/mmcblkX name anywhere,
+# the eMMC and the SD card may swap numbers between boots.
+# The eMMC is the MMC-type (not SD) non-removable mmcblk disk.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DISK= YES= DETECT=
+die() { echo "agu-install: $*" >&2; exit 1; }
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--disk) DISK=$2; shift 2 ;;
+		--yes) YES=1; shift ;;
+		--detect) DETECT=1; shift ;;
+		-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		*) die "unknown option: $1" ;;
+	esac
+done
+
+find_emmc() {
+	for d in /sys/block/mmcblk*; do
+		[ -e "$d/device/type" ] || continue
+		case "${d##*/}" in *boot*|*rpmb*) continue ;; esac
+		[ "$(cat "$d/device/type")" = MMC ] || continue
+		[ "$(cat "$d/removable" 2>/dev/null)" = 1 ] && continue
+		echo "/dev/${d##*/}"
+		return 0
+	done
+	return 1
+}
+
+describe() {
+	local n=${1#/dev/} t=
+	[ -e "/sys/block/$n/device/type" ] && t=" type=$(cat /sys/block/$n/device/type)"
+	echo "$1: $(( $(cat /sys/block/$n/size) / 2048 )) MiB$t model=$(cat /sys/block/$n/device/name 2>/dev/null || cat /sys/block/$n/device/model 2>/dev/null)"
+}
+
+if [ -z "$DISK" ]; then
+	DISK=$(find_emmc) || { [ -n "$DETECT" ] && { echo "no eMMC found"; exit 1; }; die "no internal eMMC found (use --disk)"; }
+fi
+[ -b "$DISK" ] || die "$DISK is not a block device"
+if [ -n "$DETECT" ]; then describe "$DISK"; exit 0; fi
+[ "$(id -u)" = 0 ] || exec doas "$0" ${DISK:+--disk "$DISK"} ${YES:+--yes}
+
+# the live media (ISO9660 holding the SliTaz boot files)
+SRC=
+for dev in $(blkid -t TYPE=iso9660 -o device 2>/dev/null); do
+	m=/tmp/agu-probe.$$
+	mkdir -p $m
+	if mount -t iso9660 -o ro "$dev" $m 2>/dev/null; then
+		[ -f $m/boot/rootfs.gz ] && [ -f $m/boot/bzImage ] && SRC=$dev
+		umount $m
+	fi
+	rmdir $m
+	[ -n "$SRC" ] && break
+done
+[ -n "$SRC" ] || die "live media not found (no ISO9660 with /boot/rootfs.gz)"
+case "$SRC" in "$DISK"|"$DISK"[0-9]*|"$DISK"p[0-9]*) die "$DISK is the live media itself" ;; esac
+
+describe "$DISK"
+echo "live media: $SRC"
+if [ -z "$YES" ]; then
+	printf 'ALL DATA ON %s WILL BE ERASED. Type "yes" to continue: ' "$DISK"
+	read answer
+	[ "$answer" = yes ] || die "cancelled"
+fi
+
+part() { case "$1" in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
+ESP=$(part "$DISK" 1); ROOT=$(part "$DISK" 2)
+grep -q "^$DISK" /proc/mounts && for mnt in $(grep "^$DISK" /proc/mounts | cut -d' ' -f2); do umount "$mnt"; done
+
+echo "== Partitioning $DISK (GPT: ESP + ext4)"
+sfdisk --wipe always --wipe-partitions always "$DISK" <<EOF || die "sfdisk failed"
+label: gpt
+size=256MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="EFI"
+type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="agu"
+EOF
+udevadm settle 2>/dev/null
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -b "$ESP" ] && [ -b "$ROOT" ] && break; sleep 1; done
+[ -b "$ROOT" ] || die "$ROOT did not appear"
+mkfs.vfat -F 32 -n EFI "$ESP" >/dev/null || die "mkfs.vfat failed"
+mkfs.ext4 -F -q -L agu "$ROOT" || die "mkfs.ext4 failed"
+
+echo "== tazinst"
+ln -sf "$SRC" /tmp/agu-source.iso
+RC=/tmp/agu-tazinst.rc
+rm -f $RC
+tazinst new $RC >/dev/null
+tset() { tazinst set "$1" "$2" $RC >/dev/null 2>/tmp/agu-tset.err; rc=$?
+	# 128/129: short/empty password warnings only
+	[ $rc = 0 ] || [ $rc = 128 ] || { cat /tmp/agu-tset.err; die "tazinst set $1 failed ($rc)"; }; }
+tset mode install
+tset media iso
+tset source /tmp/agu-source.iso
+tset root_uuid "$ROOT"
+tset root_format ext4
+tset hostname agu
+tset root_pwd 1313
+tset user_login agu
+tset user_pwd 1313
+tset bootloader auto
+tset liveboot ""
+tset webboot ""
+tset winboot ""
+tazinst execute $RC || die "tazinst failed, see /var/log/tazinst.log"
+
+echo "== Checking the installed boot entry"
+m=/tmp/agu-check.$$
+mkdir -p $m
+mount "$ROOT" $m || die "cannot mount $ROOT"
+cfg=$m/boot/grub/grub.cfg
+ok=1
+grep -q 'root=PARTUUID=' "$cfg" || { echo "grub.cfg: no root=PARTUUID="; ok=0; }
+grep -q '/dev/mmcblk\|/dev/sd' "$cfg" && { echo "grub.cfg names a /dev path"; ok=0; }
+k=$(sed -n 's|.*linux /boot/\(vmlinuz-[^ ]*\) .*|\1|p' "$cfg" | head -n1)
+[ -n "$k" ] && [ -f "$m/boot/$k" ] || { echo "grub.cfg kernel '$k' missing in /boot"; ok=0; }
+[ -d "$m/lib/modules/${k#vmlinuz-}" ] || { echo "no /lib/modules/${k#vmlinuz-}"; ok=0; }
+sed -n '/^menuentry/,/^}/p' "$cfg" | head -n 4
+umount $m; rmdir $m
+[ $ok = 1 ] || die "installed boot entry is wrong"
+echo "agu is installed on $DISK. Remove the USB key and reboot."

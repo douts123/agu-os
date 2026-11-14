@@ -1,0 +1,124 @@
+name: build-agu
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+env:
+  WORK: /var/tmp/agu
+  OUT: ${{ github.workspace }}/out
+
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the SliTaz ISO
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/fetch-iso.sh "$RUNNER_TEMP/slitaz.iso"
+      - name: Kernel cache
+        id: kcache
+        uses: actions/cache@v4
+        with:
+          path: out/kernel
+          key: kernel-v4-${{ hashFiles('scripts/build-kernel.sh', 'scripts/check-kconfig.sh', 'config/kernel-required.config', 'config/slitaz-iso.sha256') }}
+      - name: Free disk space
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / /var/tmp
+      - name: Build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libssl-dev libelf-dev dwarves \
+            cpio xz-utils zstd xorriso python3 kmod rsync file
+      - name: Build kernel ${{ '6.12.115-cv-slitaz' }}
+        if: steps.kcache.outputs.cache-hit != 'true'
+        run: bash scripts/build-kernel.sh "$RUNNER_TEMP/slitaz.iso"
+      - name: Verify the required options in the built bzImage
+        run: |
+          python3 -I scripts/host/ikconfig.py out/kernel/vmlinuz-6.12.115-cv-slitaz > "$RUNNER_TEMP/config.bz"
+          bash scripts/check-kconfig.sh "$RUNNER_TEMP/config.bz"
+          cat out/kernel/config.diffconfig
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kernel
+          path: out/kernel
+          retention-days: 14
+          compression-level: 0
+
+  iso:
+    needs: kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kernel, path: out/kernel }
+      - name: Fetch the SliTaz ISO
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/fetch-iso.sh "$RUNNER_TEMP/slitaz.iso"
+      - name: Host tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cpio xz-utils xorriso python3 kmod curl
+      - name: Local package linux-agu (kernel + modules from our tree)
+        run: bash scripts/pkg-kernel.sh
+      - name: Local package librewolf (latest official tarball)
+        run: bash scripts/pkg-librewolf.sh
+      - name: Local package firmware-intel-sst
+        run: bash scripts/pkg-sst-firmware.sh
+      - name: SliTaz chroot from the ISO rootfs (tazpkg installs metier)
+        run: bash scripts/chroot-setup.sh "$RUNNER_TEMP/slitaz.iso"
+      - name: metier build of the agu flavor (in the chroot)
+        run: bash scripts/build-iso.sh
+      - name: Unmount chroot
+        if: always()
+        run: bash scripts/chroot-umount.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso
+          path: |
+            out/agu-x86_64.iso
+            out/agu-x86_64.iso.sha256
+            out/agu-x86_64.pkgs
+            out/reports
+            out/logs
+          retention-days: 14
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modules-extra
+          path: out/modules-extra-*.tar.xz
+          retention-days: 14
+          compression-level: 0
+
+  test:
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: iso, path: out }
+      - name: QEMU + OVMF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf python3
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          fi
+          ls -la /dev/kvm || true
+      - name: Boot tests (live UEFI boot, test install, installed system alone)
+        run: bash scripts/qemu-test.sh out/agu-x86_64.iso
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: out/evidence
+          retention-days: 14
