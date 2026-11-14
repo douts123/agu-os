@@ -130,4 +130,4 @@ xorg-libXrandr xorg-libXrender xorg-libXtst xorg-libXcursor xorg-libXi libxcb \\
 libxkbcommon"
 EOF
 echo "librewolf $tag $url sha256=$got" > "$OUT/reports/librewolf-source.txt"
-"$REPO/scripts/mk-tazpkg.sh" "$P" "$OUT/pkgs"
+MKTAZPKG_XZ=1 "$REPO/scripts/mk-tazpkg.sh" "$P" "$OUT/pkgs"

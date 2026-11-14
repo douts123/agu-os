@@ -29,6 +29,6 @@ members="receipt files.list md5sum"
 [ -f description.txt ] && members="$members description.txt"
 mkdir -p "$outdir"
 pkg=$outdir/$PACKAGE-$VERSION-x86_64.tazpkg
-printf '%s\n' $members fs.cpio.lzma | cpio -o -H newc --quiet -R 0:0 > "$pkg"
-rm -f fs.cpio.lzma
+printf '%s\n' $members $inner | cpio -o -H newc --quiet -R 0:0 > "$pkg"
+rm -f $inner
 echo "$pkg: $(du -h "$pkg" | cut -f1) packed, ${unpacked}K unpacked, $(wc -l < files.list) files"
