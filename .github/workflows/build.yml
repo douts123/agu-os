@@ -11,6 +11,10 @@ on:
     branches: [main]
     paths-ignore: ['**.md']
 
+permissions:
+  contents: read
+  actions: read
+
 env:
   WORK: /var/tmp/agu
   OUT: ${{ github.workspace }}/out
