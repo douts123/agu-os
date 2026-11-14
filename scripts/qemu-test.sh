@@ -32,7 +32,7 @@ run_vm() { # name timeout-seconds extra-qemu-args...
 		-drive if=pflash,format=raw,unit=1,file="$T/vars.fd" \
 		-vga std -display none -monitor unix:"$mon",server,nowait \
 		-serial file:"$EV/$name-serial.log" \
-		-device sdhci-pci -drive if=none,id=sd0,file="$T/sd.img",format=raw -device sd-card,drive=sd0 \
+		-device sdhci-pci -drive if=none,id=agusd,file="$T/sd.img",format=raw -device sd-card,drive=agusd \
 		-drive if=none,id=hd0,file="$T/disk.qcow2",format=qcow2 \
 		-device virtio-serial-pci,id=vs0 \
 		-chardev file,id=agutest,path="$log" \
